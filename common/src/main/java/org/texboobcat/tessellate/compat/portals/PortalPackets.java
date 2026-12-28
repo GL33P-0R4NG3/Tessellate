@@ -14,8 +14,12 @@ public final class PortalPackets {
     private PortalPackets() {
     }
 
+    public static boolean installed() {
+        return Installed.REVAMPED;
+    }
+
     public static boolean shouldDefer() {
-        return shouldDefer(Installed.REVAMPED);
+        return shouldDefer(installed());
     }
 
     static boolean shouldDefer(boolean installed) {
