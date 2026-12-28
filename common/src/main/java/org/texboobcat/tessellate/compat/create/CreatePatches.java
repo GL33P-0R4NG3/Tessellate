@@ -546,13 +546,22 @@ public final class CreatePatches {
     }
 
     // level.getBlockEntity(pos) != member becomes present(member) != member.
-    private static void trustRemovedMembers(ClassNode node, PatchContext context) {
+    static void trustRemovedMembers(ClassNode node, PatchContext context) {
         MemberRef none = context.resolve(HOOK_NO_BLOCK_ENTITY);
         MemberRef present = context.resolve(HOOK_PRESENT);
+        MemberRef lookup = context.resolve(LEVEL_GET_BLOCK_ENTITY);
         for (String name : List.of("calculateCapacity", "calculateStress")) {
-            MethodInsnNode call = onlyCall(node, context, name,
-                context.resolve(LEVEL_GET_BLOCK_ENTITY)::matches);
+            MethodInsnNode call = onlyCall(node, context, name, insn -> lookup.matches(insn)
+                || insn instanceof MethodInsnNode method && simulatedLookup(node, method, name, none));
             if (call == null) {
+                return;
+            }
+            // Simulated 1.3.3 redirects the lookup to select a secondary kinetic block.
+            // The member already is that block. Suppress the world read inside the redirect
+            // and check the member itself at the original comparison, as for plain Create.
+            MethodInsnNode read = lookup.matches(call) ? call
+                : onlyCall(node, context, call.name, lookup::matches);
+            if (read == null) {
                 return;
             }
             if (!(call.getNext() instanceof VarInsnNode member)
@@ -561,12 +570,21 @@ public final class CreatePatches {
                 return;
             }
             context.stage(() -> {
-                CallEdit.retarget(node, call, none);
+                CallEdit.retarget(node, read, none);
                 find(node, name).instructions.insert(call, code(new InsnNode(Opcodes.POP),
                     new VarInsnNode(Opcodes.ALOAD, member.var), present.toInsn()));
             });
         }
         context.note("calculateCapacity and calculateStress no longer look blocks up");
+    }
+
+    private static boolean simulatedLookup(ClassNode node, MethodInsnNode call, String name,
+                                           MemberRef noBlockEntity) {
+        String suffix = name.equals("calculateCapacity")
+            ? "$simulated$extraKineticsCapacity" : "$simulated$extraKineticsStress";
+        return call.getOpcode() == Opcodes.INVOKEVIRTUAL && call.owner.equals(node.name)
+            && call.name.startsWith("redirect$") && call.name.endsWith(suffix)
+            && call.desc.equals(noBlockEntity.desc());
     }
 
     // if (!map.containsKey(id)) makes no network any more: map.get(id), a hook, does.
