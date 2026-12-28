@@ -251,6 +251,34 @@ public final class RegionShardedEntityStorage<T extends EntityAccess> extends En
         return shard == null ? Stream.empty() : shard.getExistingSectionsInChunk(pos);
     }
 
+    // Immersive Portals adds this virtual method to EntitySectionStorage. Its implementation
+    // scans the superclass sectionIds, which is empty here. Use the same leased traversal
+    // as other entity queries, including its copy rules for workers crossing regions.
+    @Nullable
+    public <R> R ip_traverseSectionInBox(int minX, int maxX, int minY, int maxY,
+                                         int minZ, int maxZ, java.util.function.Function<EntitySection<T>, R> visit) {
+        if (minX > maxX || minY > maxY || minZ > maxZ) {
+            return null;
+        }
+        // Section centres keep the vanilla search margins (+/-2 horizontal, -4 vertical)
+        // inside the inclusive bounds, even for one section or negative coordinates.
+        AABB box = new AABB(minX * 16.0 + 8, minY * 16.0 + 8, minZ * 16.0 + 8,
+            maxX * 16.0 + 8, maxY * 16.0 + 8, maxZ * 16.0 + 8);
+        class Search implements AbortableIterationConsumer<EntitySection<T>> {
+            R result;
+
+            @Override
+            public Continuation accept(EntitySection<T> section) {
+                result = visit.apply(section);
+                return result == null ? Continuation.CONTINUE : Continuation.ABORT;
+            }
+        }
+        Search search = new Search();
+        this.forEachAccessibleNonEmptySection(box, search);
+        return search.result;
+    }
+
+
     // Shards are chosen with the margins vanilla adds to the box, or a section just outside the box
     // would be missed. Each shard then adds them itself, so the sections visited are vanilla's.
     @Override
