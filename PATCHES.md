@@ -1,9 +1,10 @@
 # Arcadia changes to Tessellate
 
-Minecraft 1.21.1 · NeoForge. Fork delta against upstream 1.4.2 (b934d40), through 1.4.2-arcadia.11. This index covers the Arcadia changes, excluding inherited upstream features. The portal integration targets Immersive Portals Revamped 2.10.8. The dragon visuals, ride camera, Aether converter and follower AI live in [Arcadia Patches](https://github.com/GL33P-0R4NG3/arcadia-mechanica-patches/blob/main/PATCHES.md). Search the source for each ID. See [compatibility patches](docs/compat-patches.md) for the upstream patch system.
+Minecraft 1.21.1 · NeoForge. Fork delta against upstream 1.4.2 (b934d40), through 1.4.2-arcadia.12. This index covers the Arcadia changes, excluding inherited upstream features. The portal integration targets Immersive Portals Revamped 2.10.8. The dragon visuals, ride camera, Aether converter and follower AI live in [Arcadia Patches](https://github.com/GL33P-0R4NG3/arcadia-mechanica-patches/blob/main/PATCHES.md). Search the source for each ID. See [compatibility patches](docs/compat-patches.md) for the upstream patch system.
 
 | ID | First build | Affected versions | Scope |
 |---|---|---|---|
+| TS-SEPALS-02 | 1.4.2-arcadia.12 | Sepals 1.0.15 | NeoForge region workers |
 | TS-SEPALS-01 | 1.4.2-arcadia.11 | Sepals 1.0.15 | NeoForge host |
 | TS-OPAC-02 | 1.4.2-arcadia.10 | Open Parties and Claims 0.34.1 | NeoForge host |
 | TS-OPAC-01 | 1.4.2-arcadia.9 | Open Parties and Claims 0.34.1 | NeoForge host |
@@ -15,6 +16,16 @@ Minecraft 1.21.1 · NeoForge. Fork delta against upstream 1.4.2 (b934d40), throu
 | TS-PORTAL-04 | 1.4.2-arcadia.3 | Portal section traversal | Shared storage |
 | TS-PORTAL-05 | 1.4.2-arcadia.8 | Immersive Portals Revamped 2.10.8 deferred crossings | NeoForge host |
 | TS-PORTAL-06 | Local config on 1.4.2-arcadia.8 | Immersive Portals Revamped 2.10.8 and ender pearls | Host config only |
+
+## TS-SEPALS-02 · Dropped item merging
+
+**1.4.2-arcadia.12 · NeoForge region workers · Sepals 1.0.15**
+
+Sepals collects merge candidates in a single fastutil map per level. Concurrent writes during a snapshot can fail inside BoxedItemEntities.entities and force serial ticking until restart. Even a concurrent map would expose distant items to other workers before the bounds check.
+
+SepalsItemMergeMixin intercepts the BoxedItemEntities default methods on region workers. Sepals passes its local query result to setEntities and immediately calls entities. SepalsItemCandidates hands that same list back once, clearing the thread-local reference before callbacks. Workers skip shared invalidation because the next query starts fresh. This keeps the Sepals merge loop, with local query order instead of hash order. Main-thread behavior and the enableSepalsItemMerge setting stay unchanged.
+
+**Recheck** — Verify setEntities and entities remain adjacent in getBoxedEntities and no other worker calls access the shared map. Confirm the mixin loads into BoxedItemEntities in debug.log. Drop matching stacks in two distant ticking regions and check that both merge locally, totals stay correct and no serial fallback appears. If serial fallback recurs, disable enableSepalsItemMerge and restart. Retire when Sepals isolates merge candidates by query.
 
 ## TS-SEPALS-01 · Villager task randomness
 
