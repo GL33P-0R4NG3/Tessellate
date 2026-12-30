@@ -3,7 +3,7 @@
 [Arcadia fork patch index and removal checks](PATCHES.md)
 
 This experimental NeoForge fork includes queued Open Parties and Claims protection checks,
-Immersive Portals integration and Create railway fixes. For the NeoForge build, use JDK 21
+per-thread villager task randomness for Sepals, Immersive Portals integration and Create railway fixes. For the NeoForge build, use JDK 21
 and place your own copy of `immersive_portals_revamped-2.10.8.jar` in `neoforge/libs/`
 as a compile-only dependency. Run `./gradlew :common:test :neoforge:remapJar`.
 The output is in `neoforge/build/libs/`.

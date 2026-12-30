@@ -1,9 +1,10 @@
 # Arcadia changes to Tessellate
 
-Minecraft 1.21.1 · NeoForge. Fork delta against upstream 1.4.2 (b934d40), through 1.4.2-arcadia.10. This index covers the Arcadia changes, excluding inherited upstream features. The portal integration targets Immersive Portals Revamped 2.10.8. The dragon visuals, ride camera, Aether converter and follower AI live in [Arcadia Patches](https://github.com/GL33P-0R4NG3/arcadia-mechanica-patches/blob/main/PATCHES.md). Search the source for each ID. See [compatibility patches](docs/compat-patches.md) for the upstream patch system.
+Minecraft 1.21.1 · NeoForge. Fork delta against upstream 1.4.2 (b934d40), through 1.4.2-arcadia.11. This index covers the Arcadia changes, excluding inherited upstream features. The portal integration targets Immersive Portals Revamped 2.10.8. The dragon visuals, ride camera, Aether converter and follower AI live in [Arcadia Patches](https://github.com/GL33P-0R4NG3/arcadia-mechanica-patches/blob/main/PATCHES.md). Search the source for each ID. See [compatibility patches](docs/compat-patches.md) for the upstream patch system.
 
 | ID | First build | Affected versions | Scope |
 |---|---|---|---|
+| TS-SEPALS-01 | 1.4.2-arcadia.11 | Sepals 1.0.15 | NeoForge host |
 | TS-OPAC-02 | 1.4.2-arcadia.10 | Open Parties and Claims 0.34.1 | NeoForge host |
 | TS-OPAC-01 | 1.4.2-arcadia.9 | Open Parties and Claims 0.34.1 | NeoForge host |
 | TS-PORTAL-01 | 1.4.2-arcadia.4 | Immersive Portals Revamped 2.10.8 | NeoForge server |
@@ -14,6 +15,14 @@ Minecraft 1.21.1 · NeoForge. Fork delta against upstream 1.4.2 (b934d40), throu
 | TS-PORTAL-04 | 1.4.2-arcadia.3 | Portal section traversal | Shared storage |
 | TS-PORTAL-05 | 1.4.2-arcadia.8 | Immersive Portals Revamped 2.10.8 deferred crossings | NeoForge host |
 | TS-PORTAL-06 | Local config on 1.4.2-arcadia.8 | Immersive Portals Revamped 2.10.8 and ender pearls | Host config only |
+
+## TS-SEPALS-01 · Villager task randomness
+
+**1.4.2-arcadia.11 · NeoForge host · Sepals 1.0.15**
+
+Concurrent villagers could call `WeightedList$Entry.getShuffledOrder` on different workers, trip the shared LegacyRandomSource guard and force serial ticking for the session. SepalsWeightedRandomMixin redirects the unseeded generator in the entry class initializer to Tessellate's ThreadLocalRandomSource. Sepals keeps its weighting formula. This applies to every user of this Sepals list, independently of the level random setting. It does not change terrain generation.
+
+**Recheck** — SepalsRandomTest compares six independent streams and the original thread. An isolated check applied the compiled redirect in memory to Sepals 1.0.15 and completed 120,000 shuffles across six threads. This did not exercise the Minecraft mixin loader. After updates verify the initializer still calls RandomSource.create exactly once. The optional redirect skips a missing call. With enableSepalsVillager on, keep two distant villages ticking and check /tessellate compat and the server log for serial fallback. Retire when Sepals isolates or replaces this generator. In-game verification pending.
 
 ## TS-OPAC-02 · Queued OPAC checks
 

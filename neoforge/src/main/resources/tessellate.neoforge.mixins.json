@@ -25,6 +25,7 @@
     "PortalEntityMixin",
     "PortalTeleportDebugMixin",
     "SectionStorageMixin",
+    "SepalsWeightedRandomMixin",
     "ServerLevelCapabilityInvalidationMixin"
   ],
   "client": [],
