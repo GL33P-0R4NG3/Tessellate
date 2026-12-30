@@ -1,5 +1,7 @@
 package org.texboobcat.tessellate.compat.portals;
 
+// TS-PORTAL-02 | See PATCHES.md for scope, tests and retirement criteria.
+
 import org.texboobcat.tessellate.compat.patch.ModEnvironment;
 import org.texboobcat.tessellate.region.DeferredMainThreadWork;
 import org.texboobcat.tessellate.region.MainThreadBoundaries;

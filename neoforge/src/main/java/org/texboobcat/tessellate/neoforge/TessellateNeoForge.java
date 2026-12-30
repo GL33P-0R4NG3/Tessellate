@@ -4,6 +4,7 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.loading.FMLEnvironment;
@@ -24,6 +25,11 @@ public final class TessellateNeoForge {
             TessellateNeoForgeConfig.applyPendingReload());
         modContainer.registerConfig(ModConfig.Type.COMMON, TessellateNeoForgeConfig.SPEC);
         Tessellate.init();
+        // TS-OPAC-02 | The optional mixins queue OPAC decisions, leaving entity ticks regional.
+        if (ModList.get().isLoaded("openpartiesandclaims")) {
+            com.mojang.logging.LogUtils.getLogger().info(
+                "tessellate: TS-OPAC-02 enabled: queued explosion and mob griefing checks");
+        }
         RegionWorkers.onTaskEnd(WorkerBlockSnapshots::reset);
         LoadBenchmark.registerIfAsked();
         if (FMLEnvironment.dist == Dist.CLIENT) {

@@ -31,3 +31,6 @@ __pycache__/
 # VSCode / Eclipse compiled output
 .vscode/
 bin/
+
+
+neoforge/libs/

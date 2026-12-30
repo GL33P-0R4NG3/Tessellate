@@ -19,6 +19,32 @@ class PortalPacketsTest {
     }
 
     @Test
+    void landingPositionIsFlushedOnceAfterTheWorkerDiscardsTheEntity() {
+        Thread main = Thread.currentThread();
+        var live = new java.util.concurrent.atomic.AtomicBoolean(true);
+        var pending = new ArrayList<Integer>();
+        var failure = new AtomicReference<Throwable>();
+        RegionWorkers.start();
+        RegionWorkers.submit(() -> {
+            if (PortalPackets.shouldDefer(true)) {
+                int position = 17;
+                PortalPackets.defer(() -> {
+                    assertSame(main, Thread.currentThread());
+                    assertFalse(live.get());
+                    pending.add(position);
+                });
+                live.set(false);
+            }
+        }, failure::set);
+        RegionWorkers.awaitIdle();
+        assertNull(failure.get());
+        assertTrue(pending.isEmpty());
+        DeferredMainThreadWork.drain();
+        DeferredMainThreadWork.drain();
+        assertEquals(List.of(17), pending);
+    }
+
+    @Test
     void onlyPortalWorkerSendsAreReplayedOnceOnMainInOrder() {
         Thread main = Thread.currentThread();
         List<String> delivered = new ArrayList<>();

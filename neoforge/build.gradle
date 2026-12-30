@@ -76,6 +76,8 @@ dependencies {
 
     common(project(path: ':common', configuration: 'namedElements')) { transitive false }
     shadowBundle(project(path: ':common', configuration: 'transformProductionNeoForge')) { transitive false }
+
+    compileOnly files("libs/immersive_portals_revamped-2.10.8.jar")
 }
 
 sourceSets.main.resources.srcDir 'src/generated/resources'

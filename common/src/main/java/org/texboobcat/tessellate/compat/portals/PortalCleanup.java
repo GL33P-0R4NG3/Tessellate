@@ -1,5 +1,7 @@
 package org.texboobcat.tessellate.compat.portals;
 
+// TS-PORTAL-03 | See PATCHES.md for scope, tests and retirement criteria.
+
 import java.util.ArrayDeque;
 import java.util.function.Consumer;
 

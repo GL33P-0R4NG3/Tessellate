@@ -1,5 +1,7 @@
 package org.texboobcat.tessellate.neoforge.mixin;
 
+// TS-PORTAL-02 | See PATCHES.md for scope, tests and retirement criteria.
+
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.attachment.AttachmentSync;

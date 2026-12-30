@@ -1,5 +1,7 @@
 package org.texboobcat.tessellate.region;
 
+import org.texboobcat.tessellate.compat.portals.PortalScanBatch;
+
 import java.util.ArrayDeque;
 import java.util.HashSet;
 import java.util.Queue;
@@ -27,6 +29,14 @@ public final class DeferredMainThreadWork {
     // Main thread only.
     private static final ArrayDeque<Deferred> BACKLOG = new ArrayDeque<>();
     private static boolean draining;
+    private static final PortalScanBatch PORTAL_SCANS = new PortalScanBatch();
+
+    // TS-PORTAL-05 | Only called on the server thread by the optional portal tick hook.
+    public static void afterPortalTick(Object level, Runnable scan) {
+        if (draining && !RegionWorkers.anyTaskInFlight()) {
+            PORTAL_SCANS.request(level, scan);
+        }
+    }
 
     private static final java.util.concurrent.atomic.LongAdder DEFERRED =
         new java.util.concurrent.atomic.LongAdder();
@@ -154,8 +164,11 @@ public final class DeferredMainThreadWork {
         draining = true;
         try {
             replayInOrder(batch);
+            // A global replay already waited for workers. Never add a new barrier for a scan.
+            PORTAL_SCANS.finish(!RegionWorkers.anyTaskInFlight());
         } finally {
             // Normally empty; after a throwing replay, keeps the rest in order for the next drain.
+            PORTAL_SCANS.finish(false);
             BACKLOG.addAll(batch);
             draining = false;
         }

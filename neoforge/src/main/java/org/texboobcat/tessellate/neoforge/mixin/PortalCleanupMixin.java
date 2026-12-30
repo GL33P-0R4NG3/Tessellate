@@ -1,5 +1,7 @@
 package org.texboobcat.tessellate.neoforge.mixin;
 
+// TS-PORTAL-03 | See PATCHES.md for scope, tests and retirement criteria.
+
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;

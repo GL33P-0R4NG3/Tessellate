@@ -54,6 +54,59 @@ class MainThreadCallsTest {
         }, this.failure::set);
     }
 
+    @Test
+    void opacRunsOnServerAndAppliesOnlyFilteredLists() {
+        var blocks = new java.util.ArrayList<>(List.of("claimed", "wilderness"));
+        var entities = new java.util.ArrayList<>(List.of("protected", "other"));
+        var checks = new AtomicInteger();
+        run(this.gate, () -> {
+            ClaimChecks.filter(entities, blocks, (targets, positions) -> {
+                this.got.set(Thread.currentThread());
+                checks.incrementAndGet();
+                targets.remove("protected");
+                positions.remove("claimed");
+            });
+            assertFalse(ClaimChecks.veto(() -> false));
+            assertTrue(ClaimChecks.veto(() -> true));
+        });
+        this.gate.awaitIdle();
+        assertNull(this.failure.get());
+        assertSame(this.mainThread, this.got.get());
+        assertEquals(1, checks.get());
+        assertEquals(List.of("other"), entities);
+        assertEquals(List.of("wilderness"), blocks);
+    }
+
+    @Test
+    void opacRefusalClearsDamageAndDeniesGriefing() {
+        var targets = new java.util.ArrayList<>(List.of(1));
+        var blocks = new java.util.ArrayList<>(List.of(2));
+        // A bare worker has no waiting gate and cannot ask the server.
+        RegionWorkers.submit(() -> {
+            ClaimChecks.filter(targets, blocks, (e, b) -> this.got.set("unexpected"));
+            assertTrue(ClaimChecks.veto(() -> false));
+        }, this.failure::set);
+        RegionWorkers.awaitIdle();
+        assertNull(this.failure.get());
+        assertEquals("nothing yet", this.got.get());
+        assertTrue(targets.isEmpty());
+        assertTrue(blocks.isEmpty());
+    }
+
+    @Test
+    void opacDoesNotApplyPartialResultsOnFailure() {
+        var targets = new java.util.ArrayList<>(List.of(1));
+        var blocks = new java.util.ArrayList<>(List.of(2));
+        run(this.gate, () -> ClaimChecks.filter(targets, blocks, (e, b) -> {
+            e.clear();
+            throw new IllegalStateException("test filter failure");
+        }));
+        this.gate.awaitIdle();
+        assertNull(this.failure.get());
+        assertTrue(targets.isEmpty());
+        assertTrue(blocks.isEmpty());
+    }
+
     private void askInRegion() {
         run(this.gate, () -> this.got.set(MainThreadCalls.ask(Thread::currentThread)));
     }

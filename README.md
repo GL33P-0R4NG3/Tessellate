@@ -1,5 +1,13 @@
 # Tessellate
 
+[Arcadia fork patch index and removal checks](PATCHES.md)
+
+This experimental NeoForge fork includes queued Open Parties and Claims protection checks,
+Immersive Portals integration and Create railway fixes. For the NeoForge build, use JDK 21
+and place your own copy of `immersive_portals_revamped-2.10.8.jar` in `neoforge/libs/`
+as a compile-only dependency. Run `./gradlew :common:test :neoforge:remapJar`.
+The output is in `neoforge/build/libs/`.
+
 Tessellate is a performance mod for Minecraft 1.21.1 servers, on Fabric and NeoForge. It splits the
 loaded world into regions that are too far apart to affect each other within one tick, and ticks
 those regions on separate threads. When one region takes too long, Tessellate can slow that region

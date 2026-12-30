@@ -251,6 +251,7 @@ public final class RegionShardedEntityStorage<T extends EntityAccess> extends En
         return shard == null ? Stream.empty() : shard.getExistingSectionsInChunk(pos);
     }
 
+    // TS-PORTAL-04 | See PATCHES.md for scope, tests and retirement criteria.
     // Immersive Portals adds this virtual method to EntitySectionStorage. Its implementation
     // scans the superclass sectionIds, which is empty here. Use the same leased traversal
     // as other entity queries, including its copy rules for workers crossing regions.

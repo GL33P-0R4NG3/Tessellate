@@ -415,8 +415,7 @@ public final class CreatePatches {
 
         patch("railway-data.shared-maps", RAILWAY_DATA,
             "The railways read from the save are in maps as above.")
-            .op(PatchOp.redirectConstructions(MethodQuery.any().includingSynthetic(), "java.util.HashMap",
-                HOOK_CONCURRENT_MAP, Expect.exactly(6)))
+            .op(PatchOp.custom("protect the three saved railway maps", CreatePatches::railwayMaps))
             .build(),
 
         patch("edge-points.shared-maps", EDGE_POINTS,
@@ -546,6 +545,7 @@ public final class CreatePatches {
     }
 
     // level.getBlockEntity(pos) != member becomes present(member) != member.
+    // TS-CREATE-02 | See PATCHES.md for scope, tests and retirement criteria.
     static void trustRemovedMembers(ClassNode node, PatchContext context) {
         MemberRef none = context.resolve(HOOK_NO_BLOCK_ENTITY);
         MemberRef present = context.resolve(HOOK_PRESENT);
@@ -731,6 +731,44 @@ public final class CreatePatches {
     }
 
     // Couple.create(HashMap::new), in the constructor and when a boundary is read from the save.
+    // TS-CREATE-01 | Create 6.0.10 with additional map allocations. See PATCHES.md.
+    // Add-ons inject their own maps into RailwaySavedData. Match the destination
+    // of each assignment, and stage all six edits before committing any of them.
+    static void railwayMaps(ClassNode node, PatchContext context) {
+        var fields = java.util.Set.of("trackNetworks", "signalEdgeGroups", "trains");
+        var seen = new java.util.HashSet<String>();
+        for (MethodNode method : node.methods) {
+            for (AbstractInsnNode insn : method.instructions) {
+                if (!(insn instanceof FieldInsnNode field) || field.getOpcode() != Opcodes.PUTFIELD
+                    || !field.owner.equals(node.name) || !fields.contains(field.name)) continue;
+                AbstractInsnNode init = field.getPrevious();
+                AbstractInsnNode dup = init == null ? null : init.getPrevious();
+                AbstractInsnNode allocation = dup == null ? null : dup.getPrevious();
+                if (!field.desc.equals("Ljava/util/Map;")
+                    || !(method.name.equals("<init>") || method.name.equals("load"))
+                    || !(init instanceof MethodInsnNode call) || call.getOpcode() != Opcodes.INVOKESPECIAL
+                    || !call.owner.equals("java/util/HashMap") || !call.name.equals("<init>")
+                    || !call.desc.equals("()V") || dup.getOpcode() != Opcodes.DUP
+                    || !(allocation instanceof org.objectweb.asm.tree.TypeInsnNode type) || type.getOpcode() != Opcodes.NEW
+                    || !type.desc.equals(call.owner) || !seen.add(method.name + "." + field.name)) {
+                    context.fail("unexpected railway map assignment in " + method.name + ": " + field.name);
+                    return;
+                }
+                MethodInsnNode hook = context.resolve(HOOK_CONCURRENT_MAP).toInsn();
+                context.stage(() -> {
+                    method.instructions.set(allocation, hook);
+                    method.instructions.remove(dup);
+                    method.instructions.remove(init);
+                });
+            }
+        }
+        if (seen.size() != 6) {
+            context.fail("expected three map initializers in both constructor and load, found " + seen);
+            return;
+        }
+        context.note("protected saved train, track and signal maps, preserving add-on allocations");
+    }
+
     private static void concurrentSignals(ClassNode node, PatchContext context) {
         List<InvokeDynamicInsnNode> makers = new ArrayList<>();
         for (MethodNode method : node.methods) {

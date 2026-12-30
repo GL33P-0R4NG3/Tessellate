@@ -1,5 +1,7 @@
 package org.texboobcat.tessellate.neoforge.mixin;
 
+// TS-PORTAL-02 | See PATCHES.md for scope, tests and retirement criteria.
+
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.world.entity.Entity;
