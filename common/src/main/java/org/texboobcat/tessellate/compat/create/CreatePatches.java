@@ -141,6 +141,8 @@ public final class CreatePatches {
     private static final Sym HOOK_CACHED_FIRST = symbol("hookCachedFirst");
     private static final Sym HOOK_HAS_NETWORK = symbol("hookHasNetwork");
     private static final Sym HOOK_NO_BLOCK_ENTITY = symbol("hookNoBlockEntity");
+    private static final Sym HOOK_NO_BLOCK_ENTITY_OF_NETWORK =
+        symbol("hookNoBlockEntityOfNetwork");
     private static final Sym HOOK_PRESENT = symbol("hookPresent");
     private static final Sym HOOK_OR_ZERO = symbol("hookOrZero");
     private static final Sym HOOK_INIT_NETWORK = symbol("hookInitNetwork");
@@ -545,46 +547,35 @@ public final class CreatePatches {
     }
 
     // level.getBlockEntity(pos) != member becomes present(member) != member.
-    // TS-CREATE-02 | See PATCHES.md for scope, tests and retirement criteria.
     static void trustRemovedMembers(ClassNode node, PatchContext context) {
-        MemberRef none = context.resolve(HOOK_NO_BLOCK_ENTITY);
-        MemberRef present = context.resolve(HOOK_PRESENT);
         MemberRef lookup = context.resolve(LEVEL_GET_BLOCK_ENTITY);
+        // A redirect of the lookup, such as Create Aeronautics', takes the level as an argument.
+        String redirected = "(L" + lookup.owner() + ";" + lookup.desc().substring(1);
+        MemberRef none = context.resolve(HOOK_NO_BLOCK_ENTITY);
+        MemberRef noneOfNetwork = context.resolve(HOOK_NO_BLOCK_ENTITY_OF_NETWORK);
+        MemberRef present = context.resolve(HOOK_PRESENT);
         for (String name : List.of("calculateCapacity", "calculateStress")) {
-            MethodInsnNode call = onlyCall(node, context, name, insn -> lookup.matches(insn)
-                || insn instanceof MethodInsnNode method && simulatedLookup(node, method, name, none));
+            MethodInsnNode call = onlyCall(node, context, name,
+                insn -> lookup.matches(insn) || insn instanceof MethodInsnNode method
+                    && method.getOpcode() != Opcodes.INVOKESTATIC && method.owner.equals(node.name)
+                    && method.desc.equals(redirected));
             if (call == null) {
                 return;
             }
-            // Simulated 1.3.3 redirects the lookup to select a secondary kinetic block.
-            // The member already is that block. Suppress the world read inside the redirect
-            // and check the member itself at the original comparison, as for plain Create.
-            MethodInsnNode read = lookup.matches(call) ? call
-                : onlyCall(node, context, call.name, lookup::matches);
-            if (read == null) {
-                return;
-            }
             if (!(call.getNext() instanceof VarInsnNode member)
-                || member.getOpcode() != Opcodes.ALOAD) {
+                || member.getOpcode() != Opcodes.ALOAD
+                || member.getNext().getOpcode() != Opcodes.IF_ACMPEQ
+                    && member.getNext().getOpcode() != Opcodes.IF_ACMPNE) {
                 context.fail(name + " does not compare the block entity with a member");
                 return;
             }
             context.stage(() -> {
-                CallEdit.retarget(node, read, none);
+                CallEdit.retarget(node, call, lookup.matches(call) ? none : noneOfNetwork);
                 find(node, name).instructions.insert(call, code(new InsnNode(Opcodes.POP),
                     new VarInsnNode(Opcodes.ALOAD, member.var), present.toInsn()));
             });
         }
         context.note("calculateCapacity and calculateStress no longer look blocks up");
-    }
-
-    private static boolean simulatedLookup(ClassNode node, MethodInsnNode call, String name,
-                                           MemberRef noBlockEntity) {
-        String suffix = name.equals("calculateCapacity")
-            ? "$simulated$extraKineticsCapacity" : "$simulated$extraKineticsStress";
-        return call.getOpcode() == Opcodes.INVOKEVIRTUAL && call.owner.equals(node.name)
-            && call.name.startsWith("redirect$") && call.name.endsWith(suffix)
-            && call.desc.equals(noBlockEntity.desc());
     }
 
     // if (!map.containsKey(id)) makes no network any more: map.get(id), a hook, does.

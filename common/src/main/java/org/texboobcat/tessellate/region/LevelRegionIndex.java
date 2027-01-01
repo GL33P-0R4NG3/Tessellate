@@ -37,7 +37,6 @@ public final class LevelRegionIndex implements RegionizerListener {
     // Methods added to Level by LevelMixin.
     public interface RegionalLevelAccess {
         void tessellate$leasePos(BlockPos pos);
-        void tessellate$runVanillaBlockEntityPass();
         Int2ObjectMap<List<TickingBlockEntity>> tessellate$prepareRegionalBlockEntities(
             LevelRegionIndex index);
         // Adds the block entities registered since tessellate$prepareRegionalBlockEntities.
@@ -51,7 +50,11 @@ public final class LevelRegionIndex implements RegionizerListener {
     // Methods added to ServerChunkCache by ServerChunkCacheMixin.
     public interface RegionalChunkAccess {
         void tessellate$prepareRegionalChunks(LevelRegionIndex index);
+        /** Vanilla's mob count, split into this many parts. For tests. */
+        net.minecraft.world.level.NaturalSpawner.SpawnState tessellate$countMobs(int parts);
         RegionalChunkWork tessellate$regionalChunkWork();
+        /** False once a chunk started to tick without being reported. */
+        boolean tessellate$chunksAnnounceTicking();
         @Nullable ChunkAccess tessellate$getChunkForWorker(int x, int z, ChunkStatus status,
                                                            boolean load);
         /** Marks the chunk, also if it is in memory only until it is unloaded. */
@@ -308,9 +311,13 @@ public final class LevelRegionIndex implements RegionizerListener {
             && RegionWorkers.isRunning();
     }
 
-    // Both return whether they got to the end of their queue.
-    public void captureScheduledDrain(IntPredicate body, int fullBudget) {
-        this.scheduledDrains.add(new RegionTickWork.ScheduledDrain(body, fullBudget));
+    // The body takes a budget and returns false if the region had to stop early.
+    public void tickScheduled(IntPredicate body, int fullBudget) {
+        if (usesFullRegionTick()) {
+            this.scheduledDrains.add(new RegionTickWork.ScheduledDrain(body, fullBudget));
+        } else {
+            runPerRegionThenUnbound(body::test, fullBudget);
+        }
     }
 
     public void captureBlockEventDrain(BooleanSupplier body) {

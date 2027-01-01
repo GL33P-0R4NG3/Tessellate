@@ -34,20 +34,25 @@ class CreateKineticNetworkTest {
                 List<String> names = calls(method).stream().map(call -> call.name).toList();
                 if (method.name.startsWith("calculate")) {
                     assertEquals("present", names.getLast());
-                }
-                if (!redirected || method.name.startsWith("redirect$")) {
-                    assertEquals("noBlockEntity", names.getFirst());
+
+                    assertEquals(redirected ? "tessellate$redirect$noBlockEntity" : "noBlockEntity",
+                        names.getFirst());
+                    if (redirected) {
+                        MethodNode bridge = node.methods.stream().filter(m -> m.name.equals(names.getFirst())
+                            && m.desc.equals(REDIRECT)).findFirst().orElseThrow();
+                        assertEquals("noBlockEntity", calls(bridge).getFirst().name);
+                    }
                 }
             }
         }
     }
 
     @Test
-    void unknownStressRedirectLeavesCapacityUntouched() {
+    void foreignStressRedirectLeavesCapacityUntouched() {
         ClassNode node = network(true);
-        calls(node.methods.get(2)).getFirst().name = "redirect$abc000$other";
+        calls(node.methods.get(2)).getFirst().owner = "other/Network";
         assertEquals(PatchRecord.Status.FAILED, PATCH.apply(node).status());
-        assertEquals("getBlockEntity", calls(node.methods.get(1)).getFirst().name);
+        assertEquals("redirect$abc000$simulated$extraKineticsCapacity", calls(node.methods.getFirst()).getFirst().name);
     }
 
     private static ClassNode network(boolean redirected) {

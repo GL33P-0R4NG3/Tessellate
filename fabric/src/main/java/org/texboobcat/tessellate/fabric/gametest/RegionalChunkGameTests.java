@@ -1,6 +1,8 @@
 package org.texboobcat.tessellate.fabric.gametest;
 
 import com.mojang.authlib.GameProfile;
+import io.netty.channel.ChannelHandler;
+import io.netty.channel.ChannelHandlerAdapter;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.gametest.framework.GameTest;
@@ -12,12 +14,18 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import org.texboobcat.tessellate.gametest.CarriedEntityGameTestCases;
+import org.texboobcat.tessellate.gametest.EntityLookupGameTestCases;
 import org.texboobcat.tessellate.gametest.EntityMoveGameTestCases;
+import org.texboobcat.tessellate.gametest.EntityTrackingGameTestCases;
+import org.texboobcat.tessellate.gametest.LongSearchGameTestCases;
+import org.texboobcat.tessellate.gametest.LevelScanGameTestCases;
 import org.texboobcat.tessellate.gametest.PeriodicTurnGameTestCases;
 import org.texboobcat.tessellate.gametest.PlayerFileGameTestCases;
+import org.texboobcat.tessellate.gametest.ParallelTrackingGameTestCases;
 import org.texboobcat.tessellate.gametest.PoiGameTestCases;
 import org.texboobcat.tessellate.gametest.RecipeGameTestCases;
 import org.texboobcat.tessellate.gametest.RegionalChunkGameTestCases;
+import org.texboobcat.tessellate.gametest.SharedReadGameTestCases;
 import org.texboobcat.tessellate.gametest.SlowRegionGameTestCases;
 
 import java.util.UUID;
@@ -97,6 +105,108 @@ public final class RegionalChunkGameTests {
     @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 200, batch = "carried")
     public void aTeleportedEntityMakesUpForWhatComesAfter(GameTestHelper helper) {
         CarriedEntityGameTestCases.aTeleportedEntityMakesUpForWhatComesAfter(helper);
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "entityLookup")
+    public void noEntityHasANullUuid(GameTestHelper helper) {
+        EntityLookupGameTestCases.noEntityHasANullUuid(helper);
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "entityTracking")
+    public void aPlayerSeesWhatIsAroundIt(GameTestHelper helper) {
+        EntityTrackingGameTestCases.aPlayerSeesWhatIsAroundIt(helper,
+            RegionalChunkGameTests::makeMockPlayer);
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "entityTrackingIndex")
+    public void theIndexFollowsEntities(GameTestHelper helper) {
+        EntityTrackingGameTestCases.theIndexFollowsEntities(helper,
+            RegionalChunkGameTests::makeMockPlayer);
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 400,
+        batch = "tracking_clientsKeepUp")
+    public void clientsKeepUp(GameTestHelper helper) {
+        ParallelTrackingGameTestCases.clientsKeepUp(helper,
+            RegionalChunkGameTests::makeMockPlayer);
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 400,
+        batch = "tracking_theMainThreadSendsWhatIsShared")
+    public void theMainThreadSendsWhatIsShared(GameTestHelper helper) {
+        ParallelTrackingGameTestCases.theMainThreadSendsWhatIsShared(helper,
+            RegionalChunkGameTests::makeMockPlayer);
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 400,
+        batch = "tracking_aCameraEntityIsKnownFirst")
+    public void aCameraEntityIsKnownFirst(GameTestHelper helper) {
+        ParallelTrackingGameTestCases.aCameraEntityIsKnownFirst(helper,
+            RegionalChunkGameTests::makeMockPlayer);
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 400,
+        batch = "tracking_nothingFollowsAPlayerToAnotherLevel")
+    public void nothingFollowsAPlayerToAnotherLevel(GameTestHelper helper) {
+        ParallelTrackingGameTestCases.nothingFollowsAPlayerToAnotherLevel(helper,
+            RegionalChunkGameTests::makeMockPlayer);
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 200,
+        batch = "tracking_aBrokenEntityHidesNothingElse")
+    public void aBrokenEntityHidesNothingElse(GameTestHelper helper) {
+        ParallelTrackingGameTestCases.aBrokenEntityHidesNothingElse(helper,
+            RegionalChunkGameTests::makeMockPlayer);
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 200,
+        batch = "tracking_itCanBeTurnedOff")
+    public void itCanBeTurnedOff(GameTestHelper helper) {
+        ParallelTrackingGameTestCases.itCanBeTurnedOff(helper,
+            RegionalChunkGameTests::makeMockPlayer);
+    }
+
+    // Test server ticks take about a millisecond, so allow many of them for a chunk to load.
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "tickingChunkSet",
+        timeoutTicks = 20_000)
+    public void theSetHasEveryChunkThatTicks(GameTestHelper helper) {
+        LevelScanGameTestCases.theSetHasEveryChunkThatTicks(helper);
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "mobCensus")
+    public void severalThreadsCountTheMobsLikeVanilla(GameTestHelper helper) {
+        LevelScanGameTestCases.severalThreadsCountTheMobsLikeVanilla(helper,
+            RegionalChunkGameTests::makeMockPlayer);
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "longSearches")
+    public void aRayOutOfTheWorldEndsSoon(GameTestHelper helper) {
+        LongSearchGameTestCases.aRayOutOfTheWorldEndsSoon(helper);
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "longSearches")
+    public void aTallSearchFindsEachSectionOnce(GameTestHelper helper) {
+        LongSearchGameTestCases.aTallSearchFindsEachSectionOnce(helper);
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "sharedReads")
+    public void loadedEntitiesStayLoaded(GameTestHelper helper) {
+        SharedReadGameTestCases.loadedEntitiesStayLoaded(helper);
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "sharedReads")
+    public void tickingEntitiesStayListed(GameTestHelper helper) {
+        SharedReadGameTestCases.tickingEntitiesStayListed(helper);
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "sharedReads")
+    public void trackingPlayersStayListed(GameTestHelper helper) {
+        SharedReadGameTestCases.trackingPlayersStayListed(helper);
+    }
+
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "sharedReads")
+    public void pendingChunksStayPending(GameTestHelper helper) {
+        SharedReadGameTestCases.pendingChunksStayPending(helper);
     }
 
     @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 200, batch = "poi")
@@ -601,6 +711,11 @@ public final class RegionalChunkGameTests {
     }
 
     private static ServerPlayer makeMockPlayer(ServerLevel level, String name) {
+        return makeMockPlayer(level, name, new ChannelHandlerAdapter() { });
+    }
+
+    private static ServerPlayer makeMockPlayer(ServerLevel level, String name,
+                                   ChannelHandler client) {
         GameProfile profile = new GameProfile(UUID.randomUUID(), name);
         CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
         ServerPlayer player = new ServerPlayer(level.getServer(), level, profile,
@@ -616,7 +731,7 @@ public final class RegionalChunkGameTests {
             }
         };
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
-        new EmbeddedChannel(connection);
+        new EmbeddedChannel(client, connection);
         level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
         return player;
     }

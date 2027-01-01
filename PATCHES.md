@@ -1,6 +1,10 @@
 # Arcadia changes to Tessellate
 
-Minecraft 1.21.1 · NeoForge. Fork delta against upstream 1.4.2 (b934d40), through 1.4.2-arcadia.12. This index covers the Arcadia changes, excluding inherited upstream features. The portal integration targets Immersive Portals Revamped 2.10.8. The dragon visuals, ride camera, Aether converter and follower AI live in [Arcadia Patches](https://github.com/GL33P-0R4NG3/arcadia-mechanica-patches/blob/main/PATCHES.md). Search the source for each ID. See [compatibility patches](docs/compat-patches.md) for the upstream patch system.
+Minecraft 1.21.1 · NeoForge. Fork delta against upstream [1.4.5](https://github.com/ColinVaughn/Tessellate/releases/tag/v1.4.5) (fc5e90c), through 1.4.5-arcadia.13. This index covers the Arcadia changes, excluding inherited upstream features. The portal integration targets Immersive Portals Revamped 2.10.8. The dragon visuals, ride camera, Aether converter and follower AI live in [Arcadia Patches](https://github.com/GL33P-0R4NG3/arcadia-mechanica-patches/blob/main/PATCHES.md). Search the source for each ID. See [compatibility patches](docs/compat-patches.md) for the upstream patch system.
+
+Upstream disables parallel entity tracking when it detects `immersive_portals_core` or `vmp` in `CompatRuntime.init`. This leaves regional ticking available. Keep that safeguard when testing cross-dimensional visibility.
+
+**.13 verification** — 913 tests passed and four skipped, including a pass against Create 6.0.10 for the railway matcher. A disposable NeoForge 21.1.268 server with Immersive Portals Revamped 2.10.8, Arcadia Patches 0.8.40, Lithium, C2ME and ServerCore started two workers, reported parallel ticking active and shut down cleanly. Both .12 and .13 logged dedicated-server class errors for Options and LevelRenderer. The smoke test did not cover connected players, portal traversal, OPAC, Sepals or a full pack.
 
 | ID | First build | Affected versions | Scope |
 |---|---|---|---|
@@ -10,7 +14,7 @@ Minecraft 1.21.1 · NeoForge. Fork delta against upstream 1.4.2 (b934d40), throu
 | TS-OPAC-01 | 1.4.2-arcadia.9 | Open Parties and Claims 0.34.1 | NeoForge host |
 | TS-PORTAL-01 | 1.4.2-arcadia.4 | Immersive Portals Revamped 2.10.8 | NeoForge server |
 | TS-CREATE-01 | 1.4.2-arcadia.4 | Create 6.0.10 | Shared Create compatibility module |
-| TS-CREATE-02 | 1.4.2 local | Create × Simulated 1.3.3 | Shared module |
+| TS-CREATE-02 (retired in .13) | 1.4.2 local | Create × Simulated 1.3.3 | Shared module |
 | TS-PORTAL-02 | 1.4.2-arcadia.1 | Portal broadcasts and attachment sync | NeoForge host |
 | TS-PORTAL-03 | 1.4.2-arcadia.2 | Portal cleanup | NeoForge host |
 | TS-PORTAL-04 | 1.4.2-arcadia.3 | Portal section traversal | Shared storage |
@@ -31,9 +35,9 @@ SepalsItemMergeMixin intercepts the BoxedItemEntities default methods on region 
 
 **1.4.2-arcadia.11 · NeoForge host · Sepals 1.0.15**
 
-Concurrent villagers could call `WeightedList$Entry.getShuffledOrder` on different workers, trip the shared LegacyRandomSource guard and force serial ticking for the session. SepalsWeightedRandomMixin redirects the unseeded generator in the entry class initializer to Tessellate's ThreadLocalRandomSource. Sepals keeps its weighting formula. This applies to every user of this Sepals list, independently of the level random setting. It does not change terrain generation.
+Concurrent villagers could call `WeightedList$Entry.getShuffledOrder` on different workers, trip the shared LegacyRandomSource guard and force serial ticking for the session. Since .13, SepalsWeightedRandomMixin uses `@ModifyExpressionValue` to replace the unseeded factory result in the entry class initializer with a ThreadLocalRandomSource. This lets other mixins wrap the factory call. Sepals keeps its weighting formula. This applies to every user of this Sepals list, independently of the level random setting. It does not change terrain generation.
 
-**Recheck** — SepalsRandomTest compares six independent streams and the original thread. An isolated check applied the compiled redirect in memory to Sepals 1.0.15 and completed 120,000 shuffles across six threads. This did not exercise the Minecraft mixin loader. After updates verify the initializer still calls RandomSource.create exactly once. The optional redirect skips a missing call. With enableSepalsVillager on, keep two distant villages ticking and check /tessellate compat and the server log for serial fallback. Retire when Sepals isolates or replaces this generator. In-game verification pending.
+**Recheck** — SepalsRandomTest compares six independent streams and the original thread. An isolated check applied the compiled redirect in memory to Sepals 1.0.15 and completed 120,000 shuffles across six threads. This did not exercise the Minecraft mixin loader. After updates verify the initializer still calls RandomSource.create exactly once. The optional injection skips a missing call. With enableSepalsVillager on, keep two distant villages ticking and check /tessellate compat and the server log for serial fallback. Retire when Sepals isolates or replaces this generator. In-game verification pending.
 
 ## TS-OPAC-02 · Queued OPAC checks
 
@@ -71,9 +75,11 @@ RailwayMapsTest passed against the installed Create JAR, a synthetic ten-map fix
 
 **1.4.2 local · Shared**
 
-44ceaa0. Recognizes Simulated's redirected capacity and stress lookups as well as ordinary Create calls. Checks the known kinetic member instead of issuing a cross-region block lookup.
+**Retired in 1.4.5-arcadia.13.** Upstream now handles redirected lookups through a bridge that preserves the receiver. The fork retains the regression tests and package visibility for the test fixture.
 
-**Recheck** — Run CreateKineticNetworkTest with plain and redirected layouts. Recheck secondary blocks and broken networks. Retire when upstream supports the redirected calls.
+Original change (44ceaa0) recognizes Simulated's redirected capacity and stress lookups as well as ordinary Create calls. Checks the known kinetic member instead of issuing a cross-region block lookup.
+
+**Recheck** — Run CreateKineticNetworkTest with plain and redirected layouts. Recheck secondary blocks and broken networks.
 
 [CreatePatches](common/src/main/java/org/texboobcat/tessellate/compat/create/CreatePatches.java)
 

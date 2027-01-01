@@ -8,13 +8,20 @@ and place your own copy of `immersive_portals_revamped-2.10.8.jar` in `neoforge/
 as a compile-only dependency. Run `./gradlew :common:test :neoforge:remapJar`.
 The output is in `neoforge/build/libs/`.
 
-Tessellate is a performance mod for Minecraft 1.21.1 servers, on Fabric and NeoForge. It splits the
+Tessellate is a performance mod for Minecraft 1.21.1 servers on NeoForge. It splits the
 loaded world into regions that are too far apart to affect each other within one tick, and ticks
 those regions on separate threads. When one region takes too long, Tessellate can slow that region
 down instead of the whole server.
 
 Download it from [CurseForge](https://www.curseforge.com/minecraft/mc-mods/tessellate). For help,
 use the [Tessellate Discord](https://discord.gg/dPY6zmHtr5).
+
+> [!IMPORTANT]
+> Fabric support has been dropped, AI was not used in the development of the mod beyond the extent of automated testing to ensure compatibility with other mods, crashes, and performance benchmarking as replacing rendering is very technically challenging and requires a lot of linear algebra and some calc 3 vector math any of which if wrong would cause incorrect rendering, and crashes. Fabric discord is toxic, they yap about everything but clearly ai generated uis are ignored. If you want Fabric support, you can fork the repo, revert the commit tagged above, and release it yourself. The MIT license allows it, just keep the license notice in there.
+>
+> My other mods will also drop fabric support later this took no code changes to do so.
+>
+> To read the write up, go to the [CurseForge page of Better2D](https://www.curseforge.com/minecraft/mc-mods/better2d).
 
 ## When it helps
 
@@ -238,6 +245,7 @@ The config file is `config/tessellate-common.toml`.
 | `regions.asyncRegionLoops` | `true` | Let a region's tick take longer than one server tick. Off, the whole server waits for the slowest region. |
 | `regions.directWorkerChunkReads` | `true` | Read loaded chunks on workers directly, without other mods' chunk-load hooks. |
 | `regions.parallelNaturalSpawning` | `true` | Run each region's spawn searches on its worker. |
+| `regions.parallelEntityTracking` | `true` | Check which players see which entities, and send entity changes, on workers. |
 | `regions.shardEntityStorage` | `true` | Split entity storage by grid cell. Needed for `parallelTicking`. |
 | `regions.scopedScheduledTicks` | `true` | One block and fluid tick scheduler per region. Off uses a single serial one. |
 | `regions.scopedBlockEvents` | `true` | One block event queue per region. Off uses a single serial one. |
@@ -285,7 +293,7 @@ Running your own report service and managing rules are covered in
 ### Commands
 
 - `/tessellate regions`: the region map, each region's cost and tick rate, and the execution mode.
-- `/tessellate phases`: work per boundary on workers and the main thread, time, overlap, lock waits,
+- `/tessellate phases`: work per boundary on workers and the main thread, time, overlap, time waited for regions,
   failures and queue depth.
 - `/tessellate violations`: thread-ownership violations recorded so far. Normally empty.
 - `/tessellate visualize`: shows region borders in the world. `T#` is the worker that last ran the
@@ -309,7 +317,7 @@ With these, entity queries returned the same results with sharded storage on and
 queries), and block entities and scheduled ticks ran with no ownership violations or fallbacks.
 
 When Lithium is installed, Tessellate turns off Lithium's `alloc.chunk_random`,
-`entity.inactive_navigations` and `entity.block_caching` mixins through Lithium's mod override
+`entity.inactive_navigations` and `experimental.entity.block_caching` mixins through Lithium's mod override
 metadata, because they keep state that region threads would share. Tessellate's per-thread random
 state and its own path-type cache cover the first two; with the third off, entities use Lithium's
 regular collision path. Tessellate also serializes Lithium's world-border listener registration,
@@ -318,9 +326,11 @@ which region block entities can call at the same time.
 Some mods are patched from Tessellate's side when there is no upstream fix. Sable 1.0.4 to 2.0.7, on
 Fabric and NeoForge, is patched as its classes load, so that its sub-levels can tick in parallel, and
 Create 6.0.10 on NeoForge, so that its machines and networks can.
-Jade, Lithostitched, Simple Voice Chat, Hunger Strike, FastSuite and Quark have small mixin fixes for the
-releases they were checked against.
-`/tessellate compat` lists each patch and whether it applied. See
+Jade, Lithostitched, Simple Voice Chat, Hunger Strike, FastSuite, Quark, Lithium, Immersive Engineering,
+Applied Energistics 2, Ender IO, Modonomicon, Mowzie's Mobs, Ars Nouveau, Iron's Spells 'n
+Spellbooks, Curios, Create Aeronautics, Modern Industrialization and Immersive Portals have small mixin fixes for the releases they were checked against.
+`/tessellate compat` lists each patch and whether it applied. Collections that Naturalist and
+ServerCore add to Minecraft's classes are replaced as well. See
 [docs/compat-patches.md](docs/compat-patches.md).
 
 ### For mod authors
